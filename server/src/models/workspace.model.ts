@@ -8,6 +8,8 @@ export interface IWorkspace extends Document {
   inviteCode: string;
 }
 
+export const generateInviteCode = () => randomBytes(4).toString("hex");
+
 const workspaceSchema = new Schema<IWorkspace>(
   {
     name: { type: String, required: true, trim: true, maxlength: 80 },
@@ -16,7 +18,7 @@ const workspaceSchema = new Schema<IWorkspace>(
     inviteCode: {
       type: String,
       unique: true,
-      default: () => randomBytes(4).toString("hex"),
+      default: generateInviteCode,
     },
   },
   { timestamps: true }

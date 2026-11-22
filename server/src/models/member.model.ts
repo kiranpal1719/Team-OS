@@ -1,25 +1,38 @@
-import { randomBytes } from "crypto";
 import { Document, Schema, Types, model } from "mongoose";
 
-export interface IWorkspace extends Document {
-  name: string;
-  description?: string;
-  owner: Types.ObjectId;
-  inviteCode: string;
+export interface IMember extends Document {
+  user: Types.ObjectId;
+  workspace: Types.ObjectId;
+  role: "OWNER" | "ADMIN" | "MEMBER";
+  joinedAt: Date;
 }
 
-const workspaceSchema = new Schema<IWorkspace>(
+const memberSchema = new Schema<IMember>(
   {
-    name: { type: String, required: true, trim: true, maxlength: 80 },
-    description: { type: String, trim: true, maxlength: 300 },
-    owner: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    inviteCode: {
+    user: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    workspace: {
+      type: Schema.Types.ObjectId,
+      ref: "Workspace",
+      required: true,
+    },
+    role: {
       type: String,
-      unique: true,
-      default: () => randomBytes(4).toString("hex"),
+      enum: ["OWNER", "ADMIN", "MEMBER"],
+      default: "MEMBER",
+    },
+    joinedAt: {
+      type: Date,
+      default: Date.now,
     },
   },
   { timestamps: true }
 );
 
-export const Workspace = model<IWorkspace>("Workspace", workspaceSchema);
+// Ek user ek workspace me ek hi baar member ban sake
+memberSchema.index({ user: 1, workspace: 1 }, { unique: true });
+
+export const Member = model<IMember>("Member", memberSchema);
