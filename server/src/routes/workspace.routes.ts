@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { getWorkspaceAnalytics } from "../controllers/task.controller";
 import {
   changeMemberRole,
   createWorkspace,
@@ -20,6 +21,8 @@ import {
   joinWorkspaceSchema,
   updateWorkspaceSchema,
 } from "../validations/workspace.validation";
+import projectRoutes from "./project.routes";
+import taskRoutes from "./task.routes";
 
 const router = Router();
 
@@ -56,5 +59,10 @@ router.delete(
   workspaceAccess("MEMBER_REMOVE"),
   removeMember
 );
+
+router.get("/:workspaceId/analytics", workspaceAccess(), getWorkspaceAnalytics);
+
+router.use("/:workspaceId/projects", projectRoutes);
+router.use("/:workspaceId/tasks", taskRoutes);
 
 export default router;
