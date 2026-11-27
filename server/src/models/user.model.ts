@@ -1,42 +1,31 @@
-import bcrypt from "bcryptjs";
-import { Document, Schema, Types, model } from "mongoose";
+import mongoose, { Schema, Document } from "mongoose";
 
 export interface IUser extends Document {
   name: string;
   email: string;
-  password: string;
-  currentWorkspace: Types.ObjectId | null;
-  comparePassword(candidate: string): Promise<boolean>;
+  password?: string;
+  googleId?: string;
+  provider: "local" | "google";
+  avatar?: string;
+  currentWorkspace?: mongoose.Types.ObjectId | null;
 }
 
-const userSchema = new Schema<IUser>(
+const UserSchema = new Schema<IUser>(
   {
-    name: { type: String, required: true, trim: true, maxlength: 60 },
-    email: {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    password: {
       type: String,
-      required: true,
-      unique: true,
-      lowercase: true,
-      trim: true,
+      required: function (this: IUser) {
+        return (this.provider || "local") === "local";
+      },
     },
-    // select:false => query me password default nahi aayega (safety)
-    password: { type: String, required: true, minlength: 6, select: false },
-    currentWorkspace: {
-      type: Schema.Types.ObjectId,
-      ref: "Workspace",
-      default: null,
-    },
+    googleId: { type: String, unique: true, sparse: true },
+    provider: { type: String, enum: ["local", "google"], default: "local" },
+    avatar: { type: String, default: "" },
+    currentWorkspace: { type: Schema.Types.ObjectId, ref: "Workspace", default: null },
   },
   { timestamps: true }
 );
 
-userSchema.pre("save", async function () {
-  if (!this.isModified("password")) return;
-  this.password = await bcrypt.hash(this.password, 10);
-});
-
-userSchema.methods.comparePassword = function (candidate: string) {
-  return bcrypt.compare(candidate, this.password);
-};
-
-export const User = model<IUser>("User", userSchema);
+export const User = mongoose.model<IUser>("User", UserSchema);
