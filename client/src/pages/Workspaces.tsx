@@ -52,19 +52,16 @@ export default function Workspaces() {
       <Sidebar />
 
       <div className="min-w-0 flex-1 pb-16 lg:pb-8">
-        <div className="hidden border-b border-slate-200/80 bg-white/80 px-6 py-3 backdrop-blur-xs lg:flex lg:items-center lg:justify-between">
-          <span className="text-xs font-semibold text-slate-700">All Workspaces</span>
-        </div>
 
         <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
           <section>
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-                  Tumhare workspaces
+                <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+                  Your workspace
                 </h1>
-                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-                  Kisi workspace me enter karo ya naya create / join karo.
+                <p className="mt-0.5 text-xs text-slate-900 sm:text-sm">
+                  create or join in any workspace
                 </p>
               </div>
 
@@ -130,14 +127,14 @@ export default function Workspaces() {
               className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6"
             >
               <div>
-                <h2 className="text-base font-semibold text-slate-900">Naya workspace banao</h2>
+                <h2 className="text-base font-semibold text-slate-900">Create a new workspace</h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Apni team ke liye ek naya workspace start karo.
+                  Start a new workspace for your team
                 </p>
               </div>
 
               <Input
-                label="Workspace ka naam"
+                label="Workspace Name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Engineering Team"
@@ -167,10 +164,8 @@ export default function Workspaces() {
               className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6"
             >
               <div>
-                <h2 className="text-base font-semibold text-slate-900">Invite code se join karo</h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Existing workspace ka invite code yahan paste karo.
-                </p>
+                <h2 className="text-base font-semibold text-slate-900">Join with the Invite code</h2>
+                
               </div>
 
               <Input

@@ -23,8 +23,8 @@ export default function Login() {
 
   return (
     <AuthLayout
-      title="Wapas aao"
-      subtitle="Apne SprintNest account me sign in karo."
+      title="Come back"
+      subtitle="Sign in your Sprintnest"
     >
       <form onSubmit={onSubmit} className="space-y-4">
         <Input
@@ -59,19 +59,19 @@ export default function Login() {
 
       <div className="my-5 flex items-center gap-3">
         <div className="h-px flex-1 bg-slate-200/80" />
-        <span className="text-xs font-medium text-slate-400">ya</span>
+        <span className="text-xl font-medium text-slate-400">or</span>
         <div className="h-px flex-1 bg-slate-200/80" />
       </div>
 
       <GoogleAuthButton text="continue_with" />
 
       <p className="mt-5 text-center text-xs text-slate-500 sm:text-sm">
-        Naya account chahiye?{" "}
+        Create new account?{" "}
         <Link
           to="/register"
           className="font-semibold text-indigo-600 hover:underline"
         >
-          Register karo
+          Register 
         </Link>
       </p>
     </AuthLayout>

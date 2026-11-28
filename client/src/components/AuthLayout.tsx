@@ -18,19 +18,10 @@ export default function AuthLayout({ title, subtitle, children }: Props) {
 
         {/* Brand logo + name */}
         <div className="relative flex items-center justify-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-indigo-500 text-white shadow-sm shadow-indigo-500/30">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              className="h-4 w-4"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 3a9 9 0 1 0 9 9" />
-            </svg>
-          </span>
+          
+          <span className="grid h-8 w-8 place-items-center rounded-xl bg-indigo-600 text-xs font-extrabold text-white shadow-xs">
+              S
+            </span>
           <span className="text-xl font-bold tracking-tight text-indigo-500">SprintNest</span>
         </div>
 

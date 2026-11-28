@@ -24,15 +24,15 @@ export default function Register() {
 
   return (
     <AuthLayout
-      title="Naya account banao"
-      subtitle="Apni team ke workspaces aur sprints manage karo."
+      title="Create new account"
+      subtitle="Manage sprints and workspaces of your team."
     >
       <form onSubmit={onSubmit} className="space-y-4">
         <Input
-          label="Naam"
+          label="Name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Tumhara naam"
+          placeholder="Your name"
           required
           autoComplete="name"
         />
@@ -52,7 +52,7 @@ export default function Register() {
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Kam se kam 6 characters"
+          placeholder="Minimum 6 characters"
           required
           minLength={6}
           autoComplete="new-password"
@@ -71,19 +71,19 @@ export default function Register() {
 
       <div className="my-5 flex items-center gap-3">
         <div className="h-px flex-1 bg-slate-200/80" />
-        <span className="text-xs font-medium text-slate-400">ya</span>
+        <span className="text-xl font-medium text-slate-400">or</span>
         <div className="h-px flex-1 bg-slate-200/80" />
       </div>
 
       <GoogleAuthButton text="signup_with" />
 
       <p className="mt-5 text-center text-xs text-slate-500 sm:text-sm">
-        Pehle se account hai?{" "}
+        Already have an account?{" "}
         <Link
           to="/login"
           className="font-semibold text-indigo-600 hover:underline"
         >
-          Sign in karo
+          Sign in 
         </Link>
       </p>
     </AuthLayout>
