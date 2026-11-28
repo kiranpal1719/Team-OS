@@ -1,46 +1,44 @@
-import cookieParser from "cookie-parser";
+import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
-import express from "express";
-import { env } from "./config/env";
-import { errorHandler, notFound } from "./middlewares/error.middleware";
-import routes from "./routes";
+import cookieParser from "cookie-parser";
+import authRoutes from "./routes/auth.routes"; // अपना सही पाथ चेक कर लें
+// बाकी रूट्स यहाँ इम्पोर्ट करें (जैसे workspaceRoutes)
 
 const app = express();
 
-const allowedOrigins = (env.CLIENT_ORIGIN || "")
-  .split(",")
-  .map((o) => o.trim())
-  .filter(Boolean);
+// 1. Render प्रॉक्सी पर HTTPS कुकीज़ को सही से काम करने देने के लिए अनिवार्य
+app.set("trust proxy", 1);
 
+// 2. CORS सेटअप (Vercel और Localhost दोनों के लिए)
 app.use(
   cors({
-    origin: (origin, callback) => {
-      // Postman / server-to-server / health checks jahan origin nahi hota
-      if (!origin) return callback(null, true);
-
-      if (
-        allowedOrigins.includes(origin) ||
-        origin.endsWith("-kiranpal1719s-projects.vercel.app")
-      ) {
-        return callback(null, true);
-      }
-
-      return callback(new Error(`CORS blocked for origin: ${origin}`));
-    },
+    origin: [
+      "http://localhost:5173",
+      "https://vercel.app",
+    ],
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
-app.use(express.json());
+// 3. कुकीज़ और JSON डेटा पढ़ने के लिए मिडलवेयर
 app.use(cookieParser());
+app.use(express.json());
 
-app.get("/api/health", (_req, res) => {
-  res.json({ success: true, message: "SprintNest API chal rahi hai 🚀" });
+// 4. API रूट्स
+app.use("/api/auth", authRoutes);
+// app.use("/api/workspaces", workspaceRoutes);
+
+// हेल्थ चेक रूट
+app.get("/", (_req: Request, res: Response) => {
+  res.send("Server chal raha hai!");
 });
 
-app.use("/api", routes);
-
-app.use(notFound);
-app.use(errorHandler);
+// ग्लोबल एरर हैंडलर
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  console.error("Server Error:", err);
+  res.status(500).json({ message: err.message || "Internal Server Error" });
+});
 
 export default app;

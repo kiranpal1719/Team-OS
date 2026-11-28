@@ -11,12 +11,13 @@ function getJwtSecret(): string | null {
   return process.env.JWT_SECRET?.trim() || null;
 }
 
+// Cross-domain (Vercel -> Render) कुकी सेट करने का फ़ंक्शन
 function setAuthCookie(res: Response, token: string): void {
   res.cookie("token", token, {
     httpOnly: true,
-    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    sameSite: "none",
+    secure: true,
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 दिन
   });
 }
 
@@ -124,7 +125,6 @@ router.post(
 
       const normalizedEmail = email.toLowerCase().trim();
 
-      // Agar schema me password `select: false` hai to `.select("+password")` zaroori hai
       const user = await User.findOne({ email: normalizedEmail }).select(
         "+password"
       );
@@ -280,7 +280,7 @@ router.post(
 // GET /api/auth/me
 router.get(
   "/me",
-  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
       const token = req.cookies?.token as string | undefined;
       if (!token) {
@@ -321,10 +321,10 @@ router.get(
 router.post("/logout", (_req: Request, res: Response): void => {
   res.clearCookie("token", {
     httpOnly: true,
-    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-    secure: process.env.NODE_ENV === "production",
+    sameSite: "none",
+    secure: true,
   });
-  res.status(200).json({ message: "Logged out successfully" });
+  res.status(200).json({ message: "Logout successful!" });
 });
 
 export default router;
