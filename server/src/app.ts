@@ -7,7 +7,30 @@ import routes from "./routes";
 
 const app = express();
 
-app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
+const allowedOrigins = (env.CLIENT_ORIGIN || "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Postman / server-to-server / health checks jahan origin nahi hota
+      if (!origin) return callback(null, true);
+
+      if (
+        allowedOrigins.includes(origin) ||
+        origin.endsWith("-kiranpal1719s-projects.vercel.app")
+      ) {
+        return callback(null, true);
+      }
+
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
+    credentials: true,
+  })
+);
+
 app.use(express.json());
 app.use(cookieParser());
 
