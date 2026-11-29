@@ -12,11 +12,14 @@ app.set("trust proxy", 1);
 
 
 
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://team-os-dusky.vercel.app",
+  process.env.CLIENT_ORIGIN,
+].filter(Boolean) as string[];
+
 const corsOptions: cors.CorsOptions = {
-  origin: [
-    "http://localhost:5173",
-    "https://vercel.app",
-  ],
+  origin: allowedOrigins,
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"],
