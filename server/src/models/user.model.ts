@@ -18,6 +18,7 @@ const UserSchema = new Schema<IUser>(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: {
       type: String,
+      select: false,
       required: function (this: IUser) {
         return (this.provider || "local") === "local";
       },

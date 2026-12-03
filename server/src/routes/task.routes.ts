@@ -1,4 +1,5 @@
 import { Router } from "express";
+import commentRoutes from "./comment.routes";
 import {
   createTask,
   deleteTask,
@@ -25,6 +26,7 @@ router.patch(
   validate(updateTaskSchema),
   updateTask
 );
+router.use("/:taskId/comments", commentRoutes);
 router.delete("/:taskId", workspaceAccess("TASK_DELETE"), deleteTask);
 
 export default router;

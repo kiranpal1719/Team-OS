@@ -20,9 +20,23 @@ export default function TaskCommentsDrawer({ workspaceId, task, onClose }: Props
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!body.trim()) return;
-    addComment.mutate(body.trim(), {
-      onSuccess: () => setBody(""),
+    const trimmed = body.trim();
+    if (!trimmed) return;
+
+    addComment.mutate(trimmed, {
+      onSuccess: () => {
+        setBody("");
+        window.dispatchEvent(
+          new CustomEvent("sprintnest:comment-added", {
+            detail: {
+              id: `${Date.now()}`,
+              taskTitle: task.title,
+              body: trimmed,
+              createdAt: new Date().toISOString(),
+            },
+          })
+        );
+      },
     });
   };
 

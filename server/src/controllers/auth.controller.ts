@@ -13,11 +13,17 @@ const toPublicUser = (user: IUser) => ({
 
 export const register = asyncHandler(async (req, res) => {
   const { name, email, password } = req.body;
+  const normalizedEmail = String(email || "").trim().toLowerCase();
 
-  const exists = await User.findOne({ email });
+  const exists = await User.findOne({ email: normalizedEmail });
   if (exists) throw new ConflictError("Is email se account pehle se hai");
 
-  const user = await User.create({ name, email, password });
+  const user = await User.create({
+    name,
+    email: normalizedEmail,
+    password,
+    provider: "local",
+  });
 
   setAuthCookie(res, signToken(user.id));
   res.status(201).json({
@@ -29,11 +35,19 @@ export const register = asyncHandler(async (req, res) => {
 
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
+  const normalizedEmail = String(email || "").trim().toLowerCase();
 
   // password schema me select:false hai, isliye yaha explicitly mangna padta hai
-  const user = await User.findOne({ email }).select("+password");
-  if (!user || !(await user.comparePassword(password))) {
-    // Dono case me same message: attacker ko pata na chale email exist karta hai ya nahi
+  const user = await User.findOne({ email: normalizedEmail }).select("+password");
+  if (!user) {
+    throw new UnauthorizedError("Email ya password galat hai");
+  }
+
+  if (user.provider === "google" && !user.password) {
+    throw new UnauthorizedError("Ye account Google se bana hai, Google se login karein");
+  }
+
+  if (!(await user.comparePassword(password))) {
     throw new UnauthorizedError("Email ya password galat hai");
   }
 

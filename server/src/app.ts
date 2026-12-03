@@ -3,14 +3,11 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes";
 import workspaceRoutes from "./routes/workspace.routes";
+import notificationRoutes from "./routes/notification.routes";
 
 const app = express();
 
-
-
 app.set("trust proxy", 1);
-
-
 
 const allowedOrigins = [
   "http://localhost:5173",
@@ -26,19 +23,18 @@ const corsOptions: cors.CorsOptions = {
 };
 
 app.use(cors(corsOptions));
-app.options("*", cors(corsOptions)); 
-
+app.options("*", cors(corsOptions));
 
 app.use(cookieParser());
 app.use(express.json());
 
-
 app.use("/api/auth", authRoutes);
 app.use("/api/workspaces", workspaceRoutes);
+app.use("/api/notifications", notificationRoutes);
+
 app.get("/", (_req: Request, res: Response) => {
   res.status(200).send("Server chal raha hai!");
 });
-
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   console.error("Server Error:", err);

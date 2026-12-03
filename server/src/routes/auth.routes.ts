@@ -72,12 +72,11 @@ router.post(
         return;
       }
 
-      const hashedPassword = await bcrypt.hash(password, 10);
-
+      // FIX: yahan hash nahi karna. Model ka pre("save") hook hash karega.
       const user = await User.create({
         name: name.trim(),
         email: normalizedEmail,
-        password: hashedPassword,
+        password, // plain password
         provider: "local",
         currentWorkspace: null,
       });
