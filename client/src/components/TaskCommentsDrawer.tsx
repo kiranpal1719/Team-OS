@@ -23,20 +23,10 @@ export default function TaskCommentsDrawer({ workspaceId, task, onClose }: Props
     const trimmed = body.trim();
     if (!trimmed) return;
 
+    // FIX: yahan se local popup wala event hata diya.
+    // Popup ab sirf server ki notification se aayega (dusre user ko).
     addComment.mutate(trimmed, {
-      onSuccess: () => {
-        setBody("");
-        window.dispatchEvent(
-          new CustomEvent("sprintnest:comment-added", {
-            detail: {
-              id: `${Date.now()}`,
-              taskTitle: task.title,
-              body: trimmed,
-              createdAt: new Date().toISOString(),
-            },
-          })
-        );
-      },
+      onSuccess: () => setBody(""),
     });
   };
 

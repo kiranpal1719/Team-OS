@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMarkNotificationRead, useNotifications } from "../hooks/useNotifications";
 import { useWorkspaceRealtime } from "../hooks/useRealtime";
@@ -10,52 +10,49 @@ type Props = {
   children: ReactNode;
 };
 
-type CommentAlert = {
-  id: string;
-  taskTitle: string;
-  body: string;
-  createdAt: string;
-  read: boolean;
-};
-
 export default function WorkspaceLayout({ children }: Props) {
   const { workspaceId = "" } = useParams();
   const navigate = useNavigate();
   const workspace = useWorkspace(workspaceId);
   const [copied, setCopied] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [commentAlerts, setCommentAlerts] = useState<CommentAlert[]>([]);
   const [popupToast, setPopupToast] = useState<string | null>(null);
+  const seenIds = useRef<Set<string> | null>(null);
 
   useWorkspaceRealtime(workspaceId);
 
   const notificationsQuery = useNotifications();
   const markRead = useMarkNotificationRead();
 
+  // Server se nayi unread notification aaye to popup dikhao
   useEffect(() => {
-    const handleCommentAdded = (e: Event) => {
-      const customEvent = e as CustomEvent<Omit<CommentAlert, "read">>;
-      if (!customEvent.detail) return;
-      const alertItem: CommentAlert = { ...customEvent.detail, read: false };
-      setCommentAlerts((prev) => [alertItem, ...prev]);
-      setPopupToast(`"${alertItem.taskTitle}" par comment: ${alertItem.body}`);
-      setTimeout(() => {
-        setPopupToast((curr) =>
-          curr === `"${alertItem.taskTitle}" par comment: ${alertItem.body}` ? null : curr
-        );
-      }, 5000);
-    };
+    const list = notificationsQuery.data;
+    if (!list) return;
 
-    window.addEventListener("sprintnest:comment-added", handleCommentAdded);
-    return () => {
-      window.removeEventListener("sprintnest:comment-added", handleCommentAdded);
-    };
-  }, []);
+    // pehli baar load: sirf yaad rakho, popup mat dikhao
+    if (seenIds.current === null) {
+      seenIds.current = new Set(list.map((n) => n.id));
+      return;
+    }
+
+    const seen = seenIds.current;
+    const fresh = list.filter((n) => !seen.has(n.id) && !n.read);
+    list.forEach((n) => seen.add(n.id));
+
+    if (fresh.length > 0) {
+      setPopupToast(fresh[0].message); // list newest-first aati hai
+    }
+  }, [notificationsQuery.data]);
+
+  // popup 5 sec baad band
+  useEffect(() => {
+    if (!popupToast) return;
+    const t = setTimeout(() => setPopupToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [popupToast]);
 
   const notifications = notificationsQuery.data ?? [];
-  const unreadCount =
-    notifications.filter((n) => !n.read).length +
-    commentAlerts.filter((a) => !a.read).length;
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   if (workspace.isLoading) {
     return (
@@ -176,37 +173,11 @@ export default function WorkspaceLayout({ children }: Props) {
                     </div>
 
                     <div className="max-h-64 space-y-1.5 overflow-y-auto">
-                      {notifications.length === 0 && commentAlerts.length === 0 && (
+                      {notifications.length === 0 && (
                         <p className="py-6 text-center text-xs text-slate-400">
                           Koi nayi notification nahi hai.
                         </p>
                       )}
-
-                      {commentAlerts.map((alert) => (
-                        <button
-                          key={alert.id}
-                          type="button"
-                          onClick={() => {
-                            setCommentAlerts((prev) =>
-                              prev.map((item) =>
-                                item.id === alert.id ? { ...item, read: true } : item
-                              )
-                            );
-                          }}
-                          className={`flex w-full items-start justify-between gap-2 rounded-xl p-2.5 text-left text-xs transition ${
-                            alert.read
-                              ? "bg-white text-slate-500 hover:bg-slate-50"
-                              : "bg-indigo-50/70 font-medium text-slate-800 hover:bg-indigo-50"
-                          }`}
-                        >
-                          <span className="leading-snug">
-                            <strong>{alert.taskTitle}</strong> par comment: “{alert.body}”
-                          </span>
-                          {!alert.read && (
-                            <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-indigo-600" />
-                          )}
-                        </button>
-                      ))}
 
                       {notifications.map((item) => (
                         <button
