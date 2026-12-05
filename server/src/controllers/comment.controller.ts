@@ -4,7 +4,7 @@ import { Comment } from "../models/comment.model";
 import { Member } from "../models/member.model";
 import { Notification } from "../models/notification.model";
 import { Task } from "../models/task.model";
-import { Workspace } from "../models/workspace.model"; // path check karna
+import { Workspace } from "../models/workspace.model";
 
 function getUserId(req: Request): string | undefined {
   const anyReq = req as Request & {
@@ -75,7 +75,8 @@ export async function addTaskComment(
 
     const [task, memberDocs, workspace] = await Promise.all([
       Task.findById(taskId).select("title"),
-      Member.find({ workspaceId }).select("userId user"),
+      // FIX: Member model mein field ka naam "workspace" hai, "workspaceId" nahi
+      Member.find({ workspace: workspaceId }).lean(),
       Workspace.findById(workspaceId).lean(),
     ]);
 
@@ -86,14 +87,10 @@ export async function addTaskComment(
 
     const io = req.app.get("io");
 
-    // Members ki ids
-    const memberIds = memberDocs.map((doc: unknown) => {
-      const m = doc as { userId?: unknown; user?: unknown };
-      const raw = m.userId ?? m.user;
-      return raw ? String(raw) : "";
-    });
+    // Workspace ke saare members (OWNER, ADMIN, MEMBER) ki user ids
+    const memberIds = memberDocs.map((m) => (m.user ? String(m.user) : ""));
 
-    // Owner ki id (Workspace model mein jo field ho wo yahan pick ho jayegi)
+    // Owner ka backup (agar owner ka Member document na bana ho)
     const ws = workspace as Record<string, unknown> | null;
     const ownerRaw = ws?.ownerId ?? ws?.owner ?? ws?.createdBy ?? ws?.userId;
     const ownerId = ownerRaw ? String(ownerRaw) : "";
@@ -106,6 +103,8 @@ export async function addTaskComment(
         )
       )
     );
+
+    
 
     for (const recipientId of uniqueRecipients) {
       const notif = await Notification.create({
