@@ -1,7 +1,9 @@
+
 export type Role = "OWNER" | "ADMIN" | "MEMBER";
 
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "DONE";
 export type TaskPriority = "LOW" | "MEDIUM" | "HIGH";
+export type TaskType = "TASK" | "BUG" | "STORY";
 
 export interface User {
   id: string;
@@ -50,6 +52,7 @@ export interface Task {
   description?: string;
   status: TaskStatus;
   priority: TaskPriority;
+  taskType: TaskType;
   dueDate?: string;
   projectId: string;
   projectName?: string;
