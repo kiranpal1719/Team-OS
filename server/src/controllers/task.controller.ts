@@ -1,15 +1,25 @@
+
 import { Types } from "mongoose";
 import { Member } from "../models/member.model";
 import { Project } from "../models/project.model";
-import { Task } from "../models/task.model";
+import { Task, TASK_TYPES } from "../models/task.model";
 import { BadRequestError, NotFoundError } from "../utils/AppError";
 import { asyncHandler } from "../utils/asyncHandler";
 import { escapeRegex, paginationMeta, toObjectId } from "../utils/query";
 import { getTaskStats } from "../utils/taskStats";
 import { ListTasksQuery } from "../validations/task.validation";
 
-type PopulatedProject = { _id: Types.ObjectId; name: string; emoji: string };
-type PopulatedUser = { _id: Types.ObjectId; name: string; email: string };
+type PopulatedProject = {
+  _id: Types.ObjectId;
+  name: string;
+  emoji: string;
+};
+
+type PopulatedUser = {
+  _id: Types.ObjectId;
+  name: string;
+  email: string;
+};
 
 type TaskLike = {
   id: string;
@@ -17,6 +27,7 @@ type TaskLike = {
   description?: string;
   status: string;
   priority: string;
+  taskType?: string;
   dueDate: Date | null;
   project: PopulatedProject | null;
   assignee: PopulatedUser | null;
@@ -28,6 +39,7 @@ const serializeTask = (t: TaskLike) => ({
   description: t.description,
   status: t.status,
   priority: t.priority,
+  taskType: t.taskType || "TASK",
   dueDate: t.dueDate,
   project: t.project
     ? { id: t.project._id, name: t.project.name, emoji: t.project.emoji }
@@ -37,24 +49,55 @@ const serializeTask = (t: TaskLike) => ({
     : null,
 });
 
-// Assignee usi workspace ka member hona chahiye
-async function assertAssigneeIsMember(workspaceId: Types.ObjectId, userId: string) {
-  const isMember = await Member.exists({ workspace: workspaceId, user: userId });
-  if (!isMember) throw new BadRequestError("Assignee is workspace ka member nahi hai");
+async function assertAssigneeIsMember(
+  workspaceId: Types.ObjectId,
+  userId: string
+) {
+  const isMember = await Member.exists({
+    workspace: workspaceId,
+    user: userId,
+  });
+
+  if (!isMember) {
+    throw new BadRequestError("Assignee is workspace ka member nahi hai");
+  }
+}
+
+function validateTaskType(taskType: unknown) {
+  if (taskType === undefined) return "TASK";
+
+  if (
+    typeof taskType !== "string" ||
+    !TASK_TYPES.includes(taskType as (typeof TASK_TYPES)[number])
+  ) {
+    throw new BadRequestError("Invalid task type");
+  }
+
+  return taskType;
 }
 
 export const createTask = asyncHandler(async (req, res) => {
   const workspaceId = toObjectId(req.params.workspaceId, "workspace id");
   const { projectId, ...rest } = req.body;
 
-  // Project isi workspace ka hona chahiye (tenant isolation)
-  const project = await Project.findOne({ _id: projectId, workspace: workspaceId });
-  if (!project) throw new NotFoundError("Is workspace me ye project nahi mila");
+  const project = await Project.findOne({
+    _id: projectId,
+    workspace: workspaceId,
+  });
 
-  if (rest.assignee) await assertAssigneeIsMember(workspaceId, rest.assignee);
+  if (!project) {
+    throw new NotFoundError("Is workspace me ye project nahi mila");
+  }
+
+  if (rest.assignee) {
+    await assertAssigneeIsMember(workspaceId, rest.assignee);
+  }
+
+  const taskType = validateTaskType(rest.taskType);
 
   const task = await Task.create({
     ...rest,
+    taskType,
     project: project._id,
     workspace: workspaceId,
     createdBy: req.user!._id,
@@ -74,17 +117,35 @@ export const createTask = asyncHandler(async (req, res) => {
 
 export const listTasks = asyncHandler(async (req, res) => {
   const workspaceId = toObjectId(req.params.workspaceId, "workspace id");
-  const { projectId, status, priority, assignee, search, sort, page, limit } =
-    req.query as unknown as ListTasksQuery;
+
+  const {
+    projectId,
+    status,
+    priority,
+    assignee,
+    search,
+    sort,
+    page,
+    limit,
+  } = req.query as unknown as ListTasksQuery;
 
   const filter: Record<string, unknown> = { workspace: workspaceId };
+
   if (projectId) filter.project = projectId;
   if (status) filter.status = status;
   if (priority) filter.priority = priority;
-  if (assignee === "me") filter.assignee = req.user!._id;
-  else if (assignee === "unassigned") filter.assignee = null;
-  else if (assignee) filter.assignee = assignee;
-  if (search) filter.title = { $regex: escapeRegex(search), $options: "i" };
+
+  if (assignee === "me") {
+    filter.assignee = req.user!._id;
+  } else if (assignee === "unassigned") {
+    filter.assignee = null;
+  } else if (assignee) {
+    filter.assignee = assignee;
+  }
+
+  if (search) {
+    filter.title = { $regex: escapeRegex(search), $options: "i" };
+  }
 
   const [tasks, total] = await Promise.all([
     Task.find(filter)
@@ -93,12 +154,15 @@ export const listTasks = asyncHandler(async (req, res) => {
       .limit(limit)
       .populate<{ project: PopulatedProject | null }>("project", "name emoji")
       .populate<{ assignee: PopulatedUser | null }>("assignee", "name email"),
+
     Task.countDocuments(filter),
   ]);
 
   res.json({
     success: true,
-    tasks: tasks.map((t) => serializeTask(t as unknown as TaskLike)),
+    tasks: tasks.map((t) =>
+      serializeTask(t as unknown as TaskLike)
+    ),
     pagination: paginationMeta(total, page, limit),
   });
 });
@@ -107,12 +171,21 @@ export const getTask = asyncHandler(async (req, res) => {
   const workspaceId = toObjectId(req.params.workspaceId, "workspace id");
   const taskId = toObjectId(req.params.taskId, "task id");
 
-  const task = await Task.findOne({ _id: taskId, workspace: workspaceId })
+  const task = await Task.findOne({
+    _id: taskId,
+    workspace: workspaceId,
+  })
     .populate<{ project: PopulatedProject | null }>("project", "name emoji")
     .populate<{ assignee: PopulatedUser | null }>("assignee", "name email");
-  if (!task) throw new NotFoundError("Task nahi mila");
 
-  res.json({ success: true, task: serializeTask(task as unknown as TaskLike) });
+  if (!task) {
+    throw new NotFoundError("Task nahi mila");
+  }
+
+  res.json({
+    success: true,
+    task: serializeTask(task as unknown as TaskLike),
+  });
 });
 
 export const updateTask = asyncHandler(async (req, res) => {
@@ -123,6 +196,10 @@ export const updateTask = asyncHandler(async (req, res) => {
     await assertAssigneeIsMember(workspaceId, req.body.assignee);
   }
 
+  if (req.body.taskType !== undefined) {
+    req.body.taskType = validateTaskType(req.body.taskType);
+  }
+
   const task = await Task.findOneAndUpdate(
     { _id: taskId, workspace: workspaceId },
     req.body,
@@ -130,7 +207,10 @@ export const updateTask = asyncHandler(async (req, res) => {
   )
     .populate<{ project: PopulatedProject | null }>("project", "name emoji")
     .populate<{ assignee: PopulatedUser | null }>("assignee", "name email");
-  if (!task) throw new NotFoundError("Task nahi mila");
+
+  if (!task) {
+    throw new NotFoundError("Task nahi mila");
+  }
 
   res.json({
     success: true,
@@ -143,13 +223,21 @@ export const deleteTask = asyncHandler(async (req, res) => {
   const workspaceId = toObjectId(req.params.workspaceId, "workspace id");
   const taskId = toObjectId(req.params.taskId, "task id");
 
-  const task = await Task.findOneAndDelete({ _id: taskId, workspace: workspaceId });
-  if (!task) throw new NotFoundError("Task nahi mila");
+  const task = await Task.findOneAndDelete({
+    _id: taskId,
+    workspace: workspaceId,
+  });
 
-  res.json({ success: true, message: "Task delete ho gaya" });
+  if (!task) {
+    throw new NotFoundError("Task nahi mila");
+  }
+
+  res.json({
+    success: true,
+    message: "Task delete ho gaya",
+  });
 });
 
-// Dashboard ke liye: poore workspace ke task numbers
 export const getWorkspaceAnalytics = asyncHandler(async (req, res) => {
   const workspaceId = toObjectId(req.params.workspaceId, "workspace id");
 
@@ -159,5 +247,8 @@ export const getWorkspaceAnalytics = asyncHandler(async (req, res) => {
     Member.countDocuments({ workspace: workspaceId }),
   ]);
 
-  res.json({ success: true, stats: { ...stats, projects, members } });
+  res.json({
+    success: true,
+    stats: { ...stats, projects, members },
+  });
 });
