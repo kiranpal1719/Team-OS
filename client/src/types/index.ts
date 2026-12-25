@@ -1,7 +1,12 @@
-
 export type Role = "OWNER" | "ADMIN" | "MEMBER";
 
-export type TaskStatus = "TODO" | "IN_PROGRESS" | "DONE";
+export type TaskStatus =
+  | "BACKLOG"
+  | "TODO"
+  | "IN_PROGRESS"
+  | "IN_REVIEW"
+  | "DONE";
+
 export type TaskPriority = "LOW" | "MEDIUM" | "HIGH";
 export type TaskType = "TASK" | "BUG" | "STORY";
 
@@ -53,17 +58,20 @@ export interface Task {
   status: TaskStatus;
   priority: TaskPriority;
   taskType: TaskType;
-  dueDate?: string;
+  dueDate?: string | null;
   projectId: string;
   projectName?: string;
+  projectEmoji?: string;
   assigneeId?: string;
   assigneeName?: string;
+  assigneeEmail?: string;
 }
 
 export interface TasksResponse {
   tasks: Task[];
   total: number;
   page: number;
+  limit: number;
   totalPages: number;
 }
 
@@ -73,6 +81,7 @@ export interface WorkspaceMember {
   name: string;
   email: string;
   role: Role;
+  joinedAt?: string;
 }
 
 export interface TaskComment {

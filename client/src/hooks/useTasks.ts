@@ -1,4 +1,3 @@
-
 import {
   keepPreviousData,
   useMutation,
@@ -14,6 +13,7 @@ import type {
   TasksResponse,
   TaskStatus,
   TaskType,
+  WorkspaceMember,
 } from "../types";
 
 export interface TaskFilters {
@@ -23,6 +23,74 @@ export interface TaskFilters {
   priority?: TaskPriority | "";
   projectId?: string;
   search?: string;
+  assignee?: string;
+}
+
+interface BackendTask {
+  id: string;
+  title: string;
+  description?: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  taskType?: TaskType;
+  dueDate?: string | null;
+  project?: {
+    id: string;
+    name: string;
+    emoji?: string;
+  } | null;
+  assignee?: {
+    id: string;
+    name: string;
+    email: string;
+  } | null;
+}
+
+interface BackendTasksResponse {
+  success?: boolean;
+  tasks: BackendTask[];
+  pagination?: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
+
+interface BackendMember {
+  id: string;
+  role: "OWNER" | "ADMIN" | "MEMBER";
+  joinedAt?: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+  };
+}
+
+interface BackendMembersResponse {
+  success?: boolean;
+  members: BackendMember[];
+}
+
+function normalizeTask(task: BackendTask): Task {
+  return {
+    id: task.id,
+    title: task.title,
+    description: task.description,
+    status: task.status,
+    priority: task.priority,
+    taskType: task.taskType ?? "TASK",
+    dueDate: task.dueDate ?? null,
+
+    projectId: task.project?.id ?? "",
+    projectName: task.project?.name,
+    projectEmoji: task.project?.emoji,
+
+    assigneeId: task.assignee?.id,
+    assigneeName: task.assignee?.name,
+    assigneeEmail: task.assignee?.email,
+  };
 }
 
 export function useTasks(workspaceId: string, filters: TaskFilters) {
@@ -35,19 +103,51 @@ export function useTasks(workspaceId: string, filters: TaskFilters) {
     ...(filters.search?.trim()
       ? { search: filters.search.trim() }
       : {}),
+    ...(filters.assignee ? { assignee: filters.assignee } : {}),
   };
 
   return useQuery({
     queryKey: ["workspace", workspaceId, "tasks", params],
     enabled: Boolean(workspaceId),
     placeholderData: keepPreviousData,
-    queryFn: async () => {
-      const { data } = await api.get<TasksResponse>(
+
+    queryFn: async (): Promise<TasksResponse> => {
+      const { data } = await api.get<BackendTasksResponse>(
         `/workspaces/${workspaceId}/tasks`,
         { params }
       );
 
-      return data;
+      const pagination = data.pagination;
+
+      return {
+        tasks: (data.tasks ?? []).map(normalizeTask),
+        total: pagination?.total ?? data.tasks?.length ?? 0,
+        page: pagination?.page ?? params.page,
+        limit: pagination?.limit ?? params.limit,
+        totalPages: pagination?.totalPages ?? 1,
+      };
+    },
+  });
+}
+
+export function useWorkspaceMembers(workspaceId: string) {
+  return useQuery({
+    queryKey: ["workspace", workspaceId, "members"],
+    enabled: Boolean(workspaceId),
+
+    queryFn: async (): Promise<WorkspaceMember[]> => {
+      const { data } = await api.get<BackendMembersResponse>(
+        `/workspaces/${workspaceId}/members`
+      );
+
+      return (data.members ?? []).map((member) => ({
+        id: member.id,
+        userId: member.user.id,
+        name: member.user.name,
+        email: member.user.email,
+        role: member.role,
+        joinedAt: member.joinedAt,
+      }));
     },
   });
 }
@@ -59,17 +159,19 @@ export function useCreateTask(workspaceId: string) {
     mutationFn: async (body: {
       title: string;
       projectId: string;
+      description?: string;
       status?: TaskStatus;
       priority?: TaskPriority;
       taskType?: TaskType;
-      dueDate?: string;
+      assignee?: string | null;
+      dueDate?: string | null;
     }) => {
-      const { data } = await api.post<{ task: Task }>(
+      const { data } = await api.post<{ task: BackendTask }>(
         `/workspaces/${workspaceId}/tasks`,
         body
       );
 
-      return data.task;
+      return normalizeTask(data.task);
     },
 
     onSuccess: () => {
@@ -95,12 +197,12 @@ export function useUpdateTaskStatus(workspaceId: string) {
       taskId: string;
       status: TaskStatus;
     }) => {
-      const { data } = await api.patch<{ task: Task }>(
+      const { data } = await api.patch<{ task: BackendTask }>(
         `/workspaces/${workspaceId}/tasks/${taskId}`,
         { status }
       );
 
-      return data.task;
+      return normalizeTask(data.task);
     },
 
     onSuccess: () => {
