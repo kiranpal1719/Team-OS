@@ -13,6 +13,7 @@ const toMap = (buckets: Bucket[], keys: readonly string[]) =>
 // $facet: ek hi query me kai alag-alag counts
 export async function getTaskStats(match: Record<string, unknown>) {
   const now = new Date();
+  now.setUTCHours(0, 0, 0, 0);
 
   const [facet] = await Task.aggregate([
     { $match: match },
