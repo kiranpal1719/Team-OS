@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import WorkspaceLayout from "../components/WorkspaceLayout";
+import AnalyticsCharts from "../components/AnalyticsCharts";
 import { useMembers } from "../hooks/useMembers";
 import { useProjects } from "../hooks/useProjects";
 import { useTasks } from "../hooks/useTasks";
@@ -8,6 +9,15 @@ import { useWorkspaceStats } from "../hooks/useWorkspaces";
 import { getErrorMessage } from "../lib/api";
 
 type ActivityTab = "projects" | "tasks" | "members";
+
+type MemberRow = {
+  id?: string;
+  _id?: string;
+  name?: string;
+  email?: string;
+  role: string;
+  user?: { name?: string; email?: string };
+};
 
 function StatCard({
   label,
@@ -40,6 +50,12 @@ export default function WorkspaceHome() {
   const tasks = useTasks(workspaceId, { page: 1, limit: 6 });
   const members = useMembers(workspaceId);
 
+  const tabs: { key: ActivityTab; label: string }[] = [
+    { key: "projects", label: "Recent Projects" },
+    { key: "tasks", label: "Recent Tasks" },
+    { key: "members", label: "Recent Members" },
+  ];
+
   return (
     <WorkspaceLayout>
       <div className="space-y-6">
@@ -64,61 +80,34 @@ export default function WorkspaceHome() {
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Total Task" value={stats.data.total} badgeClass="bg-indigo-500" />
             <StatCard label="Overdue Task" value={stats.data.overdue} badgeClass="bg-rose-500" />
-            <StatCard
-              label="Completed Task"
-              value={stats.data.completed}
-              badgeClass="bg-emerald-500"
-            />
+            <StatCard label="Completed Task" value={stats.data.completed} badgeClass="bg-emerald-500" />
             <StatCard label="Projects" value={stats.data.projects} badgeClass="bg-amber-500" />
           </div>
         )}
 
+        {stats.data && <AnalyticsCharts stats={stats.data} />}
+
         <div className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-4 py-3 sm:px-5">
             <div className="inline-flex rounded-xl bg-slate-100 p-1">
-              <button
-                type="button"
-                onClick={() => setActiveTab("projects")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  activeTab === "projects"
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                Recent Projects
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("tasks")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  activeTab === "tasks"
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                Recent Tasks
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("members")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  activeTab === "members"
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                Recent Members
-              </button>
+              {tabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    activeTab === tab.key
+                      ? "bg-white text-slate-900 shadow-2xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
             <Link
-              to={
-                activeTab === "projects"
-                  ? `/w/${workspaceId}/projects`
-                  : activeTab === "tasks"
-                  ? `/w/${workspaceId}/tasks`
-                  : `/w/${workspaceId}/members`
-              }
+              to={`/w/${workspaceId}/${activeTab}`}
               className="text-xs font-semibold text-indigo-600 hover:underline"
             >
               View all →
@@ -134,6 +123,7 @@ export default function WorkspaceHome() {
                   .join("")
                   .slice(0, 2)
                   .toUpperCase();
+
                 return (
                   <div
                     key={p.id}
@@ -173,7 +163,9 @@ export default function WorkspaceHome() {
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900">{t.title}</p>
-                    <p className="text-xs text-slate-500">Priority: {t.priority}</p>
+                    <p className="text-xs text-slate-500">
+                      {t.taskType} · Priority: {t.priority}
+                    </p>
                   </div>
                   <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                     {t.status}
@@ -190,20 +182,18 @@ export default function WorkspaceHome() {
 
           {activeTab === "members" && (
             <div className="divide-y divide-slate-100">
-              {(
-                members.data as
-                  | Array<{ id?: string; _id?: string; name?: string; email?: string; role: string }>
-                  | undefined
-              )?.map((m, idx) => (
+              {(members.data as MemberRow[] | undefined)?.map((m, idx) => (
                 <div
                   key={m.id || m._id || idx}
                   className="flex items-center justify-between gap-4 px-4 py-3.5 transition hover:bg-slate-50/70 sm:px-5"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900">
-                      {m.name || "Member"}
+                      {m.name || m.user?.name || "Member"}
                     </p>
-                    {m.email && <p className="truncate text-xs text-slate-500">{m.email}</p>}
+                    <p className="truncate text-xs text-slate-500">
+                      {m.email || m.user?.email}
+                    </p>
                   </div>
                   <span className="shrink-0 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
                     {m.role}

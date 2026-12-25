@@ -34,20 +34,11 @@ interface BackendTask {
   priority: TaskPriority;
   taskType?: TaskType;
   dueDate?: string | null;
-  project?: {
-    id: string;
-    name: string;
-    emoji?: string;
-  } | null;
-  assignee?: {
-    id: string;
-    name: string;
-    email: string;
-  } | null;
+  project?: { id: string; name: string; emoji?: string } | null;
+  assignee?: { id: string; name: string; email: string } | null;
 }
 
 interface BackendTasksResponse {
-  success?: boolean;
   tasks: BackendTask[];
   pagination?: {
     total: number;
@@ -61,16 +52,7 @@ interface BackendMember {
   id: string;
   role: "OWNER" | "ADMIN" | "MEMBER";
   joinedAt?: string;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-  };
-}
-
-interface BackendMembersResponse {
-  success?: boolean;
-  members: BackendMember[];
+  user: { id: string; name: string; email: string };
 }
 
 function normalizeTask(task: BackendTask): Task {
@@ -82,11 +64,9 @@ function normalizeTask(task: BackendTask): Task {
     priority: task.priority,
     taskType: task.taskType ?? "TASK",
     dueDate: task.dueDate ?? null,
-
     projectId: task.project?.id ?? "",
     projectName: task.project?.name,
     projectEmoji: task.project?.emoji,
-
     assigneeId: task.assignee?.id,
     assigneeName: task.assignee?.name,
     assigneeEmail: task.assignee?.email,
@@ -100,9 +80,7 @@ export function useTasks(workspaceId: string, filters: TaskFilters) {
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),
     ...(filters.projectId ? { projectId: filters.projectId } : {}),
-    ...(filters.search?.trim()
-      ? { search: filters.search.trim() }
-      : {}),
+    ...(filters.search?.trim() ? { search: filters.search.trim() } : {}),
     ...(filters.assignee ? { assignee: filters.assignee } : {}),
   };
 
@@ -110,7 +88,6 @@ export function useTasks(workspaceId: string, filters: TaskFilters) {
     queryKey: ["workspace", workspaceId, "tasks", params],
     enabled: Boolean(workspaceId),
     placeholderData: keepPreviousData,
-
     queryFn: async (): Promise<TasksResponse> => {
       const { data } = await api.get<BackendTasksResponse>(
         `/workspaces/${workspaceId}/tasks`,
@@ -132,11 +109,10 @@ export function useTasks(workspaceId: string, filters: TaskFilters) {
 
 export function useWorkspaceMembers(workspaceId: string) {
   return useQuery({
-    queryKey: ["workspace", workspaceId, "members"],
+    queryKey: ["workspace", workspaceId, "members", "options"],
     enabled: Boolean(workspaceId),
-
     queryFn: async (): Promise<WorkspaceMember[]> => {
-      const { data } = await api.get<BackendMembersResponse>(
+      const { data } = await api.get<{ members: BackendMember[] }>(
         `/workspaces/${workspaceId}/members`
       );
 
@@ -173,15 +149,9 @@ export function useCreateTask(workspaceId: string) {
 
       return normalizeTask(data.task);
     },
-
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["workspace", workspaceId, "tasks"],
-      });
-
-      queryClient.invalidateQueries({
-        queryKey: ["workspace", workspaceId, "stats"],
-      });
+      queryClient.invalidateQueries({ queryKey: ["workspace", workspaceId, "tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["workspace", workspaceId, "stats"] });
     },
   });
 }
@@ -190,13 +160,7 @@ export function useUpdateTaskStatus(workspaceId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({
-      taskId,
-      status,
-    }: {
-      taskId: string;
-      status: TaskStatus;
-    }) => {
+    mutationFn: async ({ taskId, status }: { taskId: string; status: TaskStatus }) => {
       const { data } = await api.patch<{ task: BackendTask }>(
         `/workspaces/${workspaceId}/tasks/${taskId}`,
         { status }
@@ -204,15 +168,9 @@ export function useUpdateTaskStatus(workspaceId: string) {
 
       return normalizeTask(data.task);
     },
-
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["workspace", workspaceId, "tasks"],
-      });
-
-      queryClient.invalidateQueries({
-        queryKey: ["workspace", workspaceId, "stats"],
-      });
+      queryClient.invalidateQueries({ queryKey: ["workspace", workspaceId, "tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["workspace", workspaceId, "stats"] });
     },
   });
 }
@@ -222,19 +180,11 @@ export function useDeleteTask(workspaceId: string) {
 
   return useMutation({
     mutationFn: async (taskId: string) => {
-      await api.delete(
-        `/workspaces/${workspaceId}/tasks/${taskId}`
-      );
+      await api.delete(`/workspaces/${workspaceId}/tasks/${taskId}`);
     },
-
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["workspace", workspaceId, "tasks"],
-      });
-
-      queryClient.invalidateQueries({
-        queryKey: ["workspace", workspaceId, "stats"],
-      });
+      queryClient.invalidateQueries({ queryKey: ["workspace", workspaceId, "tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["workspace", workspaceId, "stats"] });
     },
   });
 }
