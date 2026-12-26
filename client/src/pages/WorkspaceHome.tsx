@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import WorkspaceLayout from "../components/WorkspaceLayout";
+import ActivityHistory from "../components/ActivityHistory";
 import AnalyticsCharts from "../components/AnalyticsCharts";
 import { useMembers } from "../hooks/useMembers";
 import { useProjects } from "../hooks/useProjects";
@@ -86,6 +87,8 @@ export default function WorkspaceHome() {
         )}
 
         {stats.data && <AnalyticsCharts stats={stats.data} />}
+
+        <ActivityHistory workspaceId={workspaceId} />
 
         <div className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-4 py-3 sm:px-5">
