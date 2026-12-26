@@ -1,4 +1,3 @@
-
 import { Types } from "mongoose";
 import { Member } from "../models/member.model";
 import { Project } from "../models/project.model";
@@ -6,6 +5,7 @@ import { Task, TASK_TYPES } from "../models/task.model";
 import { BadRequestError, NotFoundError } from "../utils/AppError";
 import { asyncHandler } from "../utils/asyncHandler";
 import { escapeRegex, paginationMeta, toObjectId } from "../utils/query";
+import { logActivity } from "../utils/activity";
 import { getTaskStats } from "../utils/taskStats";
 import { ListTasksQuery } from "../validations/task.validation";
 
@@ -108,6 +108,8 @@ export const createTask = asyncHandler(async (req, res) => {
     { path: "assignee", select: "name email" },
   ]);
 
+  await logActivity(workspaceId, req.user!._id, "created", task.title);
+
   res.status(201).json({
     success: true,
     message: "Task ban gaya",
@@ -160,9 +162,7 @@ export const listTasks = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    tasks: tasks.map((t) =>
-      serializeTask(t as unknown as TaskLike)
-    ),
+    tasks: tasks.map((t) => serializeTask(t as unknown as TaskLike)),
     pagination: paginationMeta(total, page, limit),
   });
 });
@@ -212,6 +212,8 @@ export const updateTask = asyncHandler(async (req, res) => {
     throw new NotFoundError("Task nahi mila");
   }
 
+  await logActivity(workspaceId, req.user!._id, "updated", task.title);
+
   res.json({
     success: true,
     message: "Task update ho gaya",
@@ -231,6 +233,8 @@ export const deleteTask = asyncHandler(async (req, res) => {
   if (!task) {
     throw new NotFoundError("Task nahi mila");
   }
+
+  await logActivity(workspaceId, req.user!._id, "deleted", task.title);
 
   res.json({
     success: true,

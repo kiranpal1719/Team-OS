@@ -23,6 +23,7 @@ import {
 } from "../validations/workspace.validation";
 import projectRoutes from "./project.routes";
 import taskRoutes from "./task.routes";
+import { listActivities } from "../utils/activity";
 
 const router = Router();
 
@@ -61,6 +62,7 @@ router.delete(
 );
 
 router.get("/:workspaceId/analytics", workspaceAccess(), getWorkspaceAnalytics);
+router.get("/:workspaceId/activities", workspaceAccess(), listActivities);
 
 router.use("/:workspaceId/projects", projectRoutes);
 router.use("/:workspaceId/tasks", taskRoutes);
