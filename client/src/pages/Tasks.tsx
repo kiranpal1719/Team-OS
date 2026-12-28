@@ -121,7 +121,7 @@ export default function Tasks() {
 
   const tasksQuery = useTasks(workspaceId, {
     page,
-    limit: viewMode === "table" ? 8 : 50,
+    limit: viewMode === "table" ? 8 : 500,
     status: statusFilter,
     priority: priorityFilter,
     projectId: projectFilter,

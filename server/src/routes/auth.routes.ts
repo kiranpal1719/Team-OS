@@ -3,22 +3,20 @@ import { OAuth2Client } from "google-auth-library";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { User } from "../models/user.model";
+import { validate } from "../middlewares/validate.middleware";
+import { registerSchema, loginSchema } from "../validations/auth.validation";
 
 const router = Router();
 const client = new OAuth2Client();
 
+const cookieOptions = {
+  httpOnly: true,
+  sameSite: "none" as const,
+  secure: true,
+};
+
 function getJwtSecret(): string | null {
   return process.env.JWT_SECRET?.trim() || null;
-}
-
-// Cross-domain (Vercel -> Render) कुकी सेट करने का फ़ंक्शन
-function setAuthCookie(res: Response, token: string): void {
-  res.cookie("token", token, {
-    httpOnly: true,
-    sameSite: "none",
-    secure: true,
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 दिन
-  });
 }
 
 function formatUser(user: {
@@ -31,244 +29,115 @@ function formatUser(user: {
     id: String(user._id),
     name: user.name,
     email: user.email,
-    currentWorkspace: user.currentWorkspace
-      ? String(user.currentWorkspace)
-      : null,
+    currentWorkspace: user.currentWorkspace ? String(user.currentWorkspace) : null,
   };
 }
 
-// POST /api/auth/register
+// Token banao, cookie set karo aur response bhejo
+function sendLogin(
+  res: Response,
+  user: Parameters<typeof formatUser>[0],
+  status: number,
+  message: string
+): void {
+  const secret = getJwtSecret();
+  if (!secret) {
+    res.status(500).json({ message: "JWT_SECRET server .env mein missing hai." });
+    return;
+  }
+  const token = jwt.sign({ id: String(user._id) }, secret, { expiresIn: "7d" });
+  res.cookie("token", token, { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 });
+  res.status(status).json({ message, user: formatUser(user) });
+}
+
 router.post(
   "/register",
+  validate(registerSchema),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { name, email, password } = req.body as {
-        name?: string;
-        email?: string;
-        password?: string;
-      };
-
-      if (!name?.trim() || !email?.trim() || !password) {
-        res.status(400).json({
-          message: "Name, email aur password teeno zaroori hain.",
-        });
+      const { name, email, password } = req.body;
+      if (await User.findOne({ email })) {
+        res.status(409).json({ message: "Is email se account pehle se maujood hai." });
         return;
       }
-
-      if (password.length < 6) {
-        res.status(400).json({
-          message: "Password kam se kam 6 characters ka hona chahiye.",
-        });
-        return;
-      }
-
-      const normalizedEmail = email.toLowerCase().trim();
-      const existingUser = await User.findOne({ email: normalizedEmail });
-
-      if (existingUser) {
-        res.status(409).json({
-          message: "Is email se account pehle se मौजूद hai.",
-        });
-        return;
-      }
-
-      // FIX: yahan hash nahi karna. Model ka pre("save") hook hash karega.
+      // Password model ka pre("save") hook hash karta hai
       const user = await User.create({
-        name: name.trim(),
-        email: normalizedEmail,
-        password, // plain password
+        name,
+        email,
+        password,
         provider: "local",
         currentWorkspace: null,
       });
-
-      const secret = getJwtSecret();
-      if (!secret) {
-        res.status(500).json({
-          message: "JWT_SECRET server .env mein missing hai.",
-        });
-        return;
-      }
-
-      const token = jwt.sign({ id: String(user._id) }, secret, {
-        expiresIn: "7d",
-      });
-
-      setAuthCookie(res, token);
-
-      res.status(201).json({
-        message: "Account ban gaya!",
-        user: formatUser(user),
-      });
+      sendLogin(res, user, 201, "Account ban gaya!");
     } catch (err) {
       next(err);
     }
   }
 );
 
-// POST /api/auth/login
 router.post(
   "/login",
+  validate(loginSchema),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { email, password } = req.body as {
-        email?: string;
-        password?: string;
-      };
-
-      if (!email?.trim() || !password) {
-        res.status(400).json({
-          message: "Email aur password dono zaroori hain.",
-        });
+      const { email, password } = req.body;
+      const user = await User.findOne({ email }).select("+password");
+      if (!user?.password || !(await bcrypt.compare(password, user.password))) {
+        res.status(401).json({ message: "Invalid email ya password." });
         return;
       }
-
-      const normalizedEmail = email.toLowerCase().trim();
-
-      const user = await User.findOne({ email: normalizedEmail }).select(
-        "+password"
-      );
-
-      if (!user || !user.password) {
-        res.status(401).json({
-          message: "Invalid email ya password.",
-        });
-        return;
-      }
-
-      const isMatch = await bcrypt.compare(password, user.password);
-      if (!isMatch) {
-        res.status(401).json({
-          message: "Invalid email ya password.",
-        });
-        return;
-      }
-
-      const secret = getJwtSecret();
-      if (!secret) {
-        res.status(500).json({
-          message: "JWT_SECRET server .env mein missing hai.",
-        });
-        return;
-      }
-
-      const token = jwt.sign({ id: String(user._id) }, secret, {
-        expiresIn: "7d",
-      });
-
-      setAuthCookie(res, token);
-
-      res.status(200).json({
-        message: "Login successful!",
-        user: formatUser(user),
-      });
+      sendLogin(res, user, 200, "Login successful!");
     } catch (err) {
       next(err);
     }
   }
 );
 
-// POST /api/auth/google
 router.post(
   "/google",
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { credential } = req.body as {
-        credential?: string;
-      };
-
-      if (!credential) {
-        res.status(400).json({
-          message: "Google credential missing hai.",
-        });
-        return;
-      }
-
+      const { credential } = req.body as { credential?: string };
       const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
       if (!clientId) {
-        res.status(500).json({
-          message: "Server par GOOGLE_CLIENT_ID set nahi hai.",
-        });
+        res.status(500).json({ message: "Server par GOOGLE_CLIENT_ID set nahi hai." });
+        return;
+      }
+      if (!credential) {
+        res.status(400).json({ message: "Google credential missing hai." });
         return;
       }
 
-      const parts = credential.split(".");
-      if (parts.length !== 3) {
-        res.status(400).json({
-          message: "Invalid Google credential.",
-        });
-        return;
-      }
-
-      const tokenPayload = JSON.parse(
-        Buffer.from(parts[1], "base64url").toString("utf8")
-      );
-
-      if (tokenPayload.aud !== clientId) {
-        res.status(401).json({
-          message: "Google Client ID mismatch hai.",
-        });
-        return;
-      }
-
-      const ticket = await client.verifyIdToken({
-        idToken: credential,
-        audience: clientId,
-      });
-
+      const ticket = await client.verifyIdToken({ idToken: credential, audience: clientId });
       const payload = ticket.getPayload();
       if (!payload?.email || !payload.email_verified) {
-        res.status(400).json({
-          message: "Google verified email nahi mila.",
-        });
+        res.status(400).json({ message: "Google verified email nahi mila." });
         return;
       }
 
       const email = payload.email.toLowerCase().trim();
-      const name = payload.name?.trim() || email.split("@")[0];
       const googleId = payload.sub;
       const avatar = payload.picture || "";
-
-      let user = await User.findOne({
-        $or: [{ googleId }, { email }],
-      });
+      let user = await User.findOne({ $or: [{ googleId }, { email }] });
 
       if (!user) {
         user = await User.create({
-          name,
+          name: payload.name?.trim() || email.split("@")[0],
           email,
           googleId,
           provider: "google",
           avatar,
           currentWorkspace: null,
         });
-      } else {
-        if (!user.googleId) {
-          user.googleId = googleId;
-        }
-        if (!user.avatar && avatar) {
-          user.avatar = avatar;
-        }
+      } else if (!user.googleId) {
+        res.status(409).json({ message: "Is email ka account hai, password se login karo." });
+        return;
+      } else if (!user.avatar && avatar) {
+        user.avatar = avatar;
         await user.save();
       }
 
-      const secret = getJwtSecret();
-      if (!secret) {
-        res.status(500).json({
-          message: "JWT_SECRET server .env mein missing hai.",
-        });
-        return;
-      }
-
-      const token = jwt.sign({ id: String(user._id) }, secret, {
-        expiresIn: "7d",
-      });
-
-      setAuthCookie(res, token);
-
-      res.status(200).json({
-        message: "Google login successful!",
-        user: formatUser(user),
-      });
+      sendLogin(res, user, 200, "Google login successful!");
     } catch (err) {
       console.error("Google Authentication Error:", err);
       next(err);
@@ -276,53 +145,28 @@ router.post(
   }
 );
 
-// GET /api/auth/me
-router.get(
-  "/me",
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const token = req.cookies?.token as string | undefined;
-      if (!token) {
-        res.status(401).json({ message: "Unauthorized" });
-        return;
-      }
-
-      const secret = getJwtSecret();
-      if (!secret) {
-        res.status(500).json({
-          message: "JWT_SECRET server .env mein missing hai.",
-        });
-        return;
-      }
-
-      const decoded = jwt.verify(token, secret) as { id?: string };
-      if (!decoded?.id) {
-        res.status(401).json({ message: "Invalid token" });
-        return;
-      }
-
-      const user = await User.findById(decoded.id);
-      if (!user) {
-        res.status(401).json({ message: "User nahi mila" });
-        return;
-      }
-
-      res.status(200).json({
-        user: formatUser(user),
-      });
-    } catch {
-      res.status(401).json({ message: "Invalid ya expired token" });
+router.get("/me", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = req.cookies?.token as string | undefined;
+    const secret = getJwtSecret();
+    if (!token || !secret) {
+      res.status(401).json({ message: "Unauthorized" });
+      return;
     }
+    const decoded = jwt.verify(token, secret) as { id?: string };
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      res.status(401).json({ message: "User nahi mila" });
+      return;
+    }
+    res.status(200).json({ user: formatUser(user) });
+  } catch {
+    res.status(401).json({ message: "Invalid ya expired token" });
   }
-);
+});
 
-// POST /api/auth/logout
 router.post("/logout", (_req: Request, res: Response): void => {
-  res.clearCookie("token", {
-    httpOnly: true,
-    sameSite: "none",
-    secure: true,
-  });
+  res.clearCookie("token", cookieOptions);
   res.status(200).json({ message: "Logout successful!" });
 });
 

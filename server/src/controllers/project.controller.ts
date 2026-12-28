@@ -6,6 +6,8 @@ import { asyncHandler } from "../utils/asyncHandler";
 import { escapeRegex, paginationMeta, toObjectId } from "../utils/query";
 import { getTaskStats } from "../utils/taskStats";
 import { ListProjectsQuery } from "../validations/project.validation";
+import { Comment } from "../models/comment.model";
+import { Notification } from "../models/notification.model";
 
 const toProject = (p: IProject) => ({
   id: p.id,
@@ -46,7 +48,7 @@ export const listProjects = asyncHandler(async (req, res) => {
     Project.countDocuments(filter),
   ]);
 
-  // Har project ke tasks ki ginti ek hi aggregate me (N+1 queries se bachne ke liye)
+  // Har project ke tasks ki ginti ek hi aggregate me
   const counts = await Task.aggregate([
     {
       $match: {
@@ -79,7 +81,6 @@ export const getProject = asyncHandler(async (req, res) => {
   const workspaceId = toObjectId(req.params.workspaceId, "workspace id");
   const projectId = toObjectId(req.params.projectId, "project id");
 
-  // workspace filter hamesha lagao: dusre workspace ka project kabhi na mile
   const project = await Project.findOne({ _id: projectId, workspace: workspaceId });
   if (!project) throw new NotFoundError("Project nahi mila");
 
@@ -122,14 +123,14 @@ export const deleteProject = asyncHandler(async (req, res) => {
   const project = await Project.findOne({ _id: projectId, workspace: workspaceId });
   if (!project) throw new NotFoundError("Project nahi mila");
 
-  // Project ke saath uske tasks bhi jayenge, dono ek transaction me
+  // Project ke saath uske tasks, comments aur notifications bhi jayenge
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
-      await Task.deleteMany(
-        { project: projectId, workspace: workspaceId },
-        { session }
-      );
+      const ids = await Task.find({ project: project._id }).distinct("_id").session(session);
+      await Comment.deleteMany({ taskId: { $in: ids } }, { session });
+      await Notification.deleteMany({ taskId: { $in: ids } }, { session });
+      await Task.deleteMany({ project: projectId, workspace: workspaceId }, { session });
       await Project.deleteOne({ _id: projectId }, { session });
     });
   } finally {

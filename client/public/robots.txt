@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://team-os-dusky.vercel.app/sitemap.xml

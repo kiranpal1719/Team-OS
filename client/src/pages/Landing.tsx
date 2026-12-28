@@ -11,17 +11,17 @@ const SOCIAL_LINKS = {
 
 const FEATURES = [
   {
-    image: "/project_ideas-removebg-preview.png",
+    image: "/project_ideas.webp",
     title: "Project Ideas",
     text: "Projects banao, tasks jodo aur har idea ko ek clear plan me badlo.",
   },
   {
-    image: "/team_work-removebg-preview.png",
+    image: "/team_work.webp",
     title: "Team Work",
     text: "Invite code se team ko workspace me lao. Owner, Admin aur Member roles se sabko sahi access milta hai.",
   },
   {
-    image: "/clear_analytics-removebg-preview.png",
+    image: "/clear_analytics.webp",
     title: "Clear Analytics",
     text: "Total, completed aur overdue tasks dashboard par ek nazar me dikhte hain.",
   },
@@ -203,7 +203,7 @@ export default function Landing() {
 
           <div>
             <img
-              src="/first_image-removebg-preview.png"
+              src="/first_image.webp"
               alt="SprintNest Kanban Board Preview"
               className="mx-auto max-h-[380px] w-full object-contain sm:max-h-[430px]"
             />
