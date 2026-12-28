@@ -203,7 +203,7 @@ export default function Landing() {
 
           <div>
             <img
-              src="/first_image.webp"
+              src="/hero.webp"
               alt="SprintNest Kanban Board Preview"
               className="mx-auto max-h-[380px] w-full object-contain sm:max-h-[430px]"
             />
